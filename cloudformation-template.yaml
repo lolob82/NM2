@@ -1,0 +1,352 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'NatureMama Heritage - Infrastructure pour le traitement des commandes'
+
+Parameters:
+  SenderEmail:
+    Type: String
+    Description: 'Adresse email vérifiée dans SES pour envoyer les confirmations'
+    Default: 'contact@naturemamaheritage.fr'
+
+Resources:
+  # Table DynamoDB pour stocker les commandes
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: NatureMamaOrders
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: orderId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orderId
+          KeyType: HASH
+      Tags:
+        - Key: Application
+          Value: NatureMamaHeritage
+        - Key: Environment
+          Value: Production
+
+  # Rôle IAM pour la fonction Lambda
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: NatureMamaLambdaRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: DynamoDBAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource: !GetAtt OrdersTable.Arn
+        - PolicyName: SESAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ses:SendEmail
+                  - ses:SendRawEmail
+                Resource: '*'
+
+  # Fonction Lambda pour traiter les commandes
+  OrderProcessorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: NatureMamaOrderProcessor
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          ORDERS_TABLE_NAME: !Ref OrdersTable
+          SENDER_EMAIL: !Ref SenderEmail
+      Code:
+        ZipFile: |
+          const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+          const { DynamoDBDocumentClient, PutCommand } = require('@aws-sdk/lib-dynamodb');
+          const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
+
+          const dynamoClient = new DynamoDBClient({});
+          const docClient = DynamoDBDocumentClient.from(dynamoClient);
+          const sesClient = new SESClient({});
+
+          function generateOrderId() {
+            const timestamp = Date.now();
+            const random = Math.floor(Math.random() * 10000);
+            return `NMH-${timestamp}-${random}`;
+          }
+
+          function createEmailHTML(orderData, orderId) {
+            const itemsHTML = orderData.items.map(item => `
+              <tr>
+                <td style="padding: 15px; border-bottom: 1px solid #e8ede6;">
+                  <strong>${item.name}</strong><br>
+                  <span style="color: #8b7355; font-size: 0.9em;">${item.category}</span>
+                </td>
+                <td style="padding: 15px; border-bottom: 1px solid #e8ede6; text-align: center;">${item.quantity}</td>
+                <td style="padding: 15px; border-bottom: 1px solid #e8ede6; text-align: right;">${item.price.toFixed(2)}€</td>
+                <td style="padding: 15px; border-bottom: 1px solid #e8ede6; text-align: right; font-weight: 600;">${(item.price * item.quantity).toFixed(2)}€</td>
+              </tr>
+            `).join('');
+
+            return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          </head>
+          <body style="margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #fafaf8;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafaf8; padding: 40px 20px;">
+              <tr>
+                <td align="center">
+                  <table width="600" cellpadding="0" cellspacing="0" style="background-color: white; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 20px rgba(139, 157, 131, 0.1);">
+                    <tr>
+                      <td style="background: linear-gradient(135deg, #8b9d83 0%, #6b7d63 100%); padding: 40px 30px; text-align: center;">
+                        <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 300; letter-spacing: 1px;">NatureMama Heritage</h1>
+                        <p style="color: white; margin: 10px 0 0 0; font-size: 14px; font-style: italic; opacity: 0.9;">La force de la nature pour votre bien-être</p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 40px 30px;">
+                        <h2 style="color: #8b9d83; margin: 0 0 20px 0; font-size: 24px; font-weight: 400;">Confirmation de Commande</h2>
+                        <p style="color: #6a6a6a; line-height: 1.8; margin-bottom: 20px;">Bonjour <strong>${orderData.customer.fullName}</strong>,</p>
+                        <p style="color: #6a6a6a; line-height: 1.8; margin-bottom: 30px;">Nous avons bien reçu votre commande et nous vous remercions de votre confiance.</p>
+                        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f3f0; border-radius: 15px; margin-bottom: 30px;">
+                          <tr>
+                            <td style="padding: 20px;">
+                              <p style="margin: 0 0 10px 0; color: #3a3a3a;"><strong>Numéro de commande:</strong> ${orderId}</p>
+                              <p style="margin: 0; color: #3a3a3a;"><strong>Date:</strong> ${new Date(orderData.orderDate).toLocaleDateString('fr-FR')}</p>
+                            </td>
+                          </tr>
+                        </table>
+                        <h3 style="color: #8b9d83; margin: 30px 0 15px 0; font-size: 18px; font-weight: 400;">Détails de la Commande</h3>
+                        <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e8ede6; border-radius: 10px; overflow: hidden;">
+                          <thead>
+                            <tr style="background-color: #f5f3f0;">
+                              <th style="padding: 15px; text-align: left; color: #3a3a3a; font-weight: 500;">Produit</th>
+                              <th style="padding: 15px; text-align: center; color: #3a3a3a; font-weight: 500;">Qté</th>
+                              <th style="padding: 15px; text-align: right; color: #3a3a3a; font-weight: 500;">Prix Unit.</th>
+                              <th style="padding: 15px; text-align: right; color: #3a3a3a; font-weight: 500;">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${itemsHTML}
+                            <tr>
+                              <td colspan="3" style="padding: 20px; text-align: right; font-size: 18px; color: #8b9d83; font-weight: 600;">Total:</td>
+                              <td style="padding: 20px; text-align: right; font-size: 18px; color: #8b9d83; font-weight: 600;">${orderData.total.toFixed(2)}€</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <h3 style="color: #8b9d83; margin: 30px 0 15px 0; font-size: 18px; font-weight: 400;">Adresse de Livraison</h3>
+                        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f3f0; border-radius: 10px;">
+                          <tr>
+                            <td style="padding: 20px;">
+                              <p style="margin: 0; color: #3a3a3a; line-height: 1.8;">
+                                ${orderData.customer.fullName}<br>
+                                ${orderData.customer.street}<br>
+                                ${orderData.customer.postalCode} ${orderData.customer.city}<br><br>
+                                📧 ${orderData.customer.email}<br>
+                                📱 ${orderData.customer.phone}
+                              </p>
+                            </td>
+                          </tr>
+                        </table>
+                        <p style="color: #6a6a6a; line-height: 1.8; margin-top: 30px;">Merci de votre confiance,<br><strong style="color: #8b9d83;">L'équipe NatureMama Heritage</strong></p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="background-color: #8b9d83; padding: 30px; text-align: center;">
+                        <p style="color: white; margin: 0; font-size: 12px; opacity: 0.8;">© 2026 NatureMama Heritage. Tous droits réservés.</p>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </body>
+          </html>
+            `;
+          }
+
+          exports.handler = async (event) => {
+            console.log('Event received:', JSON.stringify(event, null, 2));
+
+            const headers = {
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Headers': 'Content-Type',
+              'Access-Control-Allow-Methods': 'POST, OPTIONS',
+              'Content-Type': 'application/json'
+            };
+
+            if (event.httpMethod === 'OPTIONS') {
+              return { statusCode: 200, headers, body: '' };
+            }
+
+            try {
+              const orderData = JSON.parse(event.body);
+              const orderId = generateOrderId();
+              const timestamp = new Date().toISOString();
+
+              const orderItem = {
+                orderId: orderId,
+                customerName: orderData.customer.fullName,
+                customerEmail: orderData.customer.email,
+                customerPhone: orderData.customer.phone,
+                shippingAddress: {
+                  street: orderData.customer.street,
+                  postalCode: orderData.customer.postalCode,
+                  city: orderData.customer.city
+                },
+                items: orderData.items,
+                total: orderData.total,
+                orderDate: timestamp,
+                status: 'pending'
+              };
+
+              await docClient.send(new PutCommand({
+                TableName: process.env.ORDERS_TABLE_NAME,
+                Item: orderItem
+              }));
+
+              const emailHTML = createEmailHTML(orderData, orderId);
+              
+              await sesClient.send(new SendEmailCommand({
+                Source: process.env.SENDER_EMAIL,
+                Destination: { ToAddresses: [orderData.customer.email] },
+                Message: {
+                  Subject: { Data: `Confirmation de commande ${orderId} - NatureMama Heritage`, Charset: 'UTF-8' },
+                  Body: { Html: { Data: emailHTML, Charset: 'UTF-8' } }
+                }
+              }));
+
+              return {
+                statusCode: 200,
+                headers,
+                body: JSON.stringify({ success: true, orderId: orderId, message: 'Commande enregistrée avec succès' })
+              };
+
+            } catch (error) {
+              console.error('Error:', error);
+              return {
+                statusCode: 500,
+                headers,
+                body: JSON.stringify({ success: false, error: 'Erreur lors du traitement de la commande', details: error.message })
+              };
+            }
+          };
+      Tags:
+        - Key: Application
+          Value: NatureMamaHeritage
+
+  # API Gateway REST API
+  OrderAPI:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: NatureMamaOrderAPI
+      Description: API pour traiter les commandes NatureMama Heritage
+      EndpointConfiguration:
+        Types:
+          - REGIONAL
+
+  # Resource pour l'API
+  OrderResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OrderAPI
+      ParentId: !GetAtt OrderAPI.RootResourceId
+      PathPart: order
+
+  # Méthode POST
+  OrderPostMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OrderAPI
+      ResourceId: !Ref OrderResource
+      HttpMethod: POST
+      AuthorizationType: NONE
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${OrderProcessorFunction.Arn}/invocations'
+
+  # Méthode OPTIONS pour CORS
+  OrderOptionsMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OrderAPI
+      ResourceId: !Ref OrderResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: 200
+            ResponseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+            ResponseTemplates:
+              application/json: ''
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: 200
+          ResponseParameters:
+            method.response.header.Access-Control-Allow-Headers: true
+            method.response.header.Access-Control-Allow-Methods: true
+            method.response.header.Access-Control-Allow-Origin: true
+
+  # Déploiement de l'API
+  OrderAPIDeployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn:
+      - OrderPostMethod
+      - OrderOptionsMethod
+    Properties:
+      RestApiId: !Ref OrderAPI
+      StageName: prod
+
+  # Permission pour API Gateway d'invoquer Lambda
+  LambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref OrderProcessorFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${OrderAPI}/*/*'
+
+Outputs:
+  APIEndpoint:
+    Description: 'URL de l API Gateway pour les commandes'
+    Value: !Sub 'https://${OrderAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/order'
+    Export:
+      Name: NatureMamaAPIEndpoint
+
+  OrdersTableName:
+    Description: 'Nom de la table DynamoDB des commandes'
+    Value: !Ref OrdersTable
+    Export:
+      Name: NatureMamaOrdersTable
+
+  LambdaFunctionArn:
+    Description: 'ARN de la fonction Lambda'
+    Value: !GetAtt OrderProcessorFunction.Arn
+    Export:
+      Name: NatureMamaLambdaArn

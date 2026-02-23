@@ -1,70 +1,186 @@
-# Getting Started with Create React App
+# NatureMama Heritage - Site E-Commerce
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Site e-commerce moderne et élégant pour NatureMama Heritage, spécialisé dans les compléments alimentaires naturels.
 
-## Available Scripts
+**La force de la nature pour votre bien-être**  
+Fusion de la sagesse ancestrale des plantes avec la science moderne. Pour tous.
 
-In the project directory, you can run:
+## 🌿 Caractéristiques
 
-### `npm start`
+- **Notre Histoire**: Présentation de l'entreprise, philosophie et processus unique
+- **Nos Produits**: Catalogue de compléments alimentaires naturels (4 gammes)
+  - Ligne Vitalité
+  - Ligne Sérénité
+  - Ligne Immunité
+  - Ligne Enfants
+- **Nos Engagements**: Valeurs, mission et engagement environnemental
+- **Panier**: Système de panier d'achat fonctionnel
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## 🎨 Design
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+- Palette de couleurs: Vert sauge (#7a9b76), Brun terre (#8b7355), Blanc naturel
+- Design épuré et élégant évoquant pureté et authenticité
+- Responsive (mobile, tablette, desktop)
+- Interface en français
 
-### `npm test`
+## 🚀 Développement Local
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+1. **Installer les dépendances**:
+```bash
+cd naturemama-heritage
+npm install
+```
 
-### `npm run build`
+2. **Lancer le serveur de développement**:
+```bash
+npm start
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Le site s'ouvrira sur [http://localhost:3000](http://localhost:3000)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## 📦 Déploiement sur AWS Amplify
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### Prérequis
+- Compte AWS
+- Repository GitHub (recommandé)
+- AWS CLI installé (optionnel)
 
-### `npm run eject`
+### Étapes de Déploiement
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+#### Option 1: Via AWS Amplify Console (Recommandé)
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+1. **Pousser vers GitHub**:
+```bash
+git init
+git add .
+git commit -m "Initial commit - NatureMama Heritage"
+git branch -M main
+git remote add origin <votre-url-github>
+git push -u origin main
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+2. **Connecter à AWS Amplify**:
+   - Aller sur [AWS Amplify Console](https://console.aws.amazon.com/amplify/)
+   - Cliquer "New app" → "Host web app"
+   - Sélectionner GitHub et autoriser
+   - Choisir votre repository et branche
+   - Amplify détectera automatiquement `amplify.yml`
+   - Cliquer "Save and deploy"
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+3. **Votre site sera en ligne** à: `https://main.xxxxxx.amplifyapp.com`
 
-## Learn More
+#### Option 2: Via Amplify CLI
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+1. **Installer Amplify CLI**:
+```bash
+npm install -g @aws-amplify/cli
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+2. **Configurer Amplify**:
+```bash
+amplify configure
+```
 
-### Code Splitting
+3. **Initialiser Amplify**:
+```bash
+amplify init
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+4. **Ajouter l'hébergement**:
+```bash
+amplify add hosting
+```
 
-### Analyzing the Bundle Size
+5. **Publier**:
+```bash
+amplify publish
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## 📁 Structure du Projet
 
-### Making a Progressive Web App
+```
+naturemama-heritage/
+├── public/
+├── src/
+│   ├── pages/
+│   │   ├── Home.js              # Page d'accueil
+│   │   ├── NotreHistoire.js     # Notre histoire
+│   │   ├── NosProduits.js       # Catalogue produits
+│   │   ├── NosEngagements.js    # Engagements & valeurs
+│   │   └── Panier.js            # Panier d'achat
+│   ├── App.js                   # Application principale
+│   ├── App.css                  # Styles
+│   └── index.js
+├── amplify.yml                  # Configuration Amplify
+└── package.json
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## 🛍️ Produits
 
-### Advanced Configuration
+Le site présente 6 produits répartis en 4 gammes:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+1. **Ligne Vitalité**: Boosters d'énergie naturels (29,99€ - 39,99€)
+2. **Ligne Sérénité**: Solutions anti-stress (34,99€)
+3. **Ligne Immunité**: Renfort des défenses naturelles (32,99€)
+4. **Ligne Enfants**: Compléments adaptés aux plus jeunes (24,99€)
+5. **Pack Premium**: Cure complète 3 mois (89,99€)
 
-### Deployment
+## 🌍 Engagements
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+- 100% ingrédients naturels et bio certifiés
+- Extraction à froid brevetée
+- Emballages 100% recyclables
+- 1% du CA reversé à la biodiversité
+- Programme de reforestation actif
+- Made in France (Alpes françaises)
 
-### `npm run build` fails to minify
+## 🎯 Positionnement
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- Milieu de gamme premium
+- Prix: 25-45€ pour un mois de traitement
+- Distribution: Pharmacies, magasins bio, e-commerce
+- Cible: CSP+ urbains, 25-55 ans, sensibles à l'environnement
+
+## 🔧 Personnalisation
+
+### Modifier les produits
+Éditer `src/pages/NosProduits.js` et mettre à jour le tableau `products`.
+
+### Changer les couleurs
+Modifier les variables de couleur dans `src/App.css`:
+- Vert sauge: `#7a9b76`
+- Brun terre: `#8b7355`
+
+### Ajouter des images produits
+Remplacer les icônes emoji par des images dans le composant `product-image`.
+
+## 📈 Améliorations Futures
+
+- Intégration paiement (Stripe/PayPal)
+- Authentification utilisateur
+- Gestion d'inventaire
+- Suivi de commandes
+- Avis clients
+- Newsletter
+- Programme de fidélité
+- Consultation personnalisée en ligne
+
+## 🛠️ Technologies
+
+- React 19
+- React Router DOM 7
+- AWS Amplify 6
+- CSS3
+
+## 📄 Licence
+
+© 2026 NatureMama Heritage. Tous droits réservés.
+
+## 📞 Contact
+
+- Email: contact@naturemamaheritage.fr
+- Tél: +33 (0)1 23 45 67 89
+
+---
+
+**Note**: Ce site est prêt pour le déploiement sur AWS Amplify. Consultez `DEPLOYMENT_GUIDE.md` pour des instructions détaillées.
