@@ -26,8 +26,12 @@ function NotreHistoire() {
             <div className="timeline-item">
               <div className="timeline-image">
                 <div className="timeline-icon">🌳</div>
-                <div className="timeline-photo-placeholder">
-                  <span style={{ fontSize: '4rem', opacity: 0.3 }}>🏔️</span>
+                <div className="timeline-photo">
+                  <img 
+                    src="/images/tradition-familiale.jpg" 
+                    alt="Agriculteur dans les champs - Tradition familiale NatureMama Heritage"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
                 </div>
               </div>
               <div className="timeline-content">
