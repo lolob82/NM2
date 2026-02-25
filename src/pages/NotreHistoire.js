@@ -28,9 +28,14 @@ function NotreHistoire() {
                 <div className="timeline-icon">🌳</div>
                 <div className="timeline-photo">
                   <img 
-                    src="/images/tradition-familiale.jpg" 
+                    src={`${process.env.PUBLIC_URL}/images/tradition-familiale.jpg`}
                     alt="Agriculteur dans les champs - Tradition familiale NatureMama Heritage"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      console.error('Image failed to load');
+                      e.target.style.display = 'none';
+                      e.target.parentElement.innerHTML = '<span style="font-size: 4rem; opacity: 0.3;">🏔️</span>';
+                    }}
                   />
                 </div>
               </div>
