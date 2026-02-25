@@ -7,6 +7,7 @@ import NotreHistoire from './pages/NotreHistoire';
 import NosProduits from './pages/NosProduits';
 import NosEngagements from './pages/NosEngagements';
 import Panier from './pages/Panier';
+import Chatbot from './components/Chatbot';
 
 function Navigation() {
   const { getItemCount } = useCart();
@@ -41,6 +42,8 @@ function Navigation() {
           <Route path="/nos-engagements" element={<NosEngagements />} />
           <Route path="/panier" element={<Panier />} />
         </Routes>
+
+        <Chatbot />
 
         <footer className="footer">
           <div className="footer-content">

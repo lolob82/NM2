@@ -83,11 +83,12 @@ Amazon SES nécessite que vous vérifiiez votre adresse email avant d'envoyer de
    - Le statut passera de "CREATE_IN_PROGRESS" à "CREATE_COMPLETE"
    - Si erreur, vérifiez les "Events" pour voir le problème
 
-8. **Récupérez l'URL de l'API**
+8. **Récupérez les URLs des APIs**
    - Une fois terminé, cliquez sur l'onglet "Outputs"
-   - Copiez la valeur de **APIEndpoint**
-   - Elle ressemble à: `https://abc123xyz.execute-api.us-east-1.amazonaws.com/prod/order`
-   - **GARDEZ CETTE URL**, vous en aurez besoin!
+   - Copiez les valeurs suivantes:
+     - **APIEndpoint**: `https://abc123xyz.execute-api.us-east-1.amazonaws.com/prod/order`
+     - **ChatbotAPIEndpoint**: `https://abc123xyz.execute-api.us-east-1.amazonaws.com/prod/chatbot`
+   - **GARDEZ CES URLS**, vous en aurez besoin!
 
 ---
 
@@ -101,15 +102,19 @@ Amazon SES nécessite que vous vérifiiez votre adresse email avant d'envoyer de
 
 2. **Remplissez le fichier .env**
    ```
-   REACT_APP_API_URL=https://VOTRE_URL_API_ICI/prod/order
+   REACT_APP_API_URL=https://VOTRE_URL_API_COMMANDES_ICI/prod/order
+   REACT_APP_CHATBOT_API_URL=https://VOTRE_URL_API_CHATBOT_ICI/prod/chatbot
    REACT_APP_SENDER_EMAIL=contact@naturemamaheritage.fr
    ```
    
-   Remplacez `VOTRE_URL_API_ICI` par l'URL copiée à l'étape 2.8
+   Remplacez:
+   - `VOTRE_URL_API_COMMANDES_ICI` par l'URL **APIEndpoint** copiée à l'étape 2.8
+   - `VOTRE_URL_API_CHATBOT_ICI` par l'URL **ChatbotAPIEndpoint** copiée à l'étape 2.8
 
 3. **Exemple de .env complété**:
    ```
    REACT_APP_API_URL=https://abc123xyz.execute-api.us-east-1.amazonaws.com/prod/order
+   REACT_APP_CHATBOT_API_URL=https://abc123xyz.execute-api.us-east-1.amazonaws.com/prod/chatbot
    REACT_APP_SENDER_EMAIL=contact@naturemamaheritage.fr
    ```
 
@@ -156,8 +161,9 @@ Amazon SES nécessite que vous vérifiiez votre adresse email avant d'envoyer de
    - Amplify détectera automatiquement `amplify.yml`
    - **Important**: Ajoutez les variables d'environnement:
      - Cliquez sur "Advanced settings"
-     - Ajoutez:
-       - Key: `REACT_APP_API_URL`, Value: (votre URL API)
+     - Ajoutez les 3 variables:
+       - Key: `REACT_APP_API_URL`, Value: (votre URL API commandes)
+       - Key: `REACT_APP_CHATBOT_API_URL`, Value: (votre URL API chatbot)
        - Key: `REACT_APP_SENDER_EMAIL`, Value: `contact@naturemamaheritage.fr`
    - Cliquez sur "Next"
 
@@ -207,7 +213,48 @@ Amazon SES nécessite que vous vérifiiez votre adresse email avant d'envoyer de
 
 ---
 
-## 🔍 Étape 6: Consulter les Commandes
+## 🤖 Étape 6: Tester le Chatbot avec Amazon Bedrock Nova Premier
+
+### Actions à effectuer:
+
+1. **Activez Amazon Bedrock Nova Premier**
+   - Dans la console AWS, cherchez "Bedrock"
+   - Assurez-vous d'être dans **us-east-1**
+   - Dans le menu de gauche, cliquez sur "Model access"
+   - Cliquez sur "Manage model access" (en haut à droite)
+   - Cochez la case pour **Amazon Nova Premier**
+   - Cliquez sur "Request model access"
+   - Attendez l'approbation (généralement instantanée)
+   - Le statut doit passer à "Access granted"
+
+2. **Testez le chatbot sur votre site**
+   - Allez sur votre site web
+   - Vous verrez un bouton flottant 💬 en bas à droite
+   - Cliquez dessus pour ouvrir le chatbot
+
+3. **Posez des questions de test**
+   - "Quels sont vos produits ?"
+   - "Comment passer commande ?"
+   - "Vos produits sont-ils bio ?"
+   - "Quels sont les délais de livraison ?"
+   - "Quel produit recommandez-vous pour le stress ?"
+
+4. **Vérifiez les réponses**
+   - Le chatbot doit répondre en français
+   - Les réponses doivent être basées sur les données du site
+   - Le chatbot doit mentionner les produits, prix, et engagements corrects
+   - Si une information n'est pas disponible, il doit proposer de contacter le service client
+
+5. **Vérifiez les logs (si problème)**
+   - Console AWS → Lambda → NatureMamaChatbotProcessor
+   - Onglet "Monitor" → "View CloudWatch logs"
+   - Vérifiez les erreurs éventuelles
+
+> **Note**: Le chatbot utilise Amazon Bedrock Nova Premier pour générer des réponses intelligentes basées sur une base de connaissances complète incluant tous les produits, l'histoire de l'entreprise, les engagements, et les informations pratiques.
+
+---
+
+## 🔍 Étape 7: Consulter les Commandes
 
 ### Via la Console DynamoDB:
 
@@ -270,19 +317,55 @@ aws dynamodb scan --table-name NatureMamaOrders --region us-east-1
 2. Videz le cache du navigateur
 3. Testez en navigation privée
 
+### Problème: Le chatbot ne répond pas
+
+**Solutions**:
+1. Vérifiez que l'URL du chatbot dans `.env` est correcte
+2. Vérifiez que Nova Premier est activé dans Bedrock:
+   - Console AWS → Bedrock → Model access
+   - Le statut doit être "Access granted"
+3. Consultez les logs Lambda du chatbot:
+   - Console AWS → Lambda → NatureMamaChatbotProcessor
+   - Onglet "Monitor" → "View CloudWatch logs"
+4. Vérifiez les permissions IAM:
+   - Le rôle `NatureMamaChatbotLambdaRole` doit avoir accès à Bedrock
+5. Testez l'API du chatbot directement:
+   ```bash
+   curl -X POST https://VOTRE_CHATBOT_API_URL/prod/chatbot \
+     -H "Content-Type: application/json" \
+     -d '{"message":"Bonjour","conversationHistory":[]}'
+   ```
+
+### Problème: Le chatbot donne des réponses incorrectes
+
+**Solutions**:
+1. Le chatbot utilise uniquement les données de la base de connaissances intégrée
+2. Si vous modifiez les produits ou informations, mettez à jour la base de connaissances dans `lambda/chatbotProcessor.js`
+3. Redéployez la stack CloudFormation après modification
+
+### Problème: Erreur "Model access denied" pour Nova Premier
+
+**Solutions**:
+1. Vérifiez que vous êtes dans la région **us-east-1**
+2. Activez l'accès au modèle Nova Premier dans Bedrock (voir Étape 6.1)
+3. Attendez quelques minutes après l'activation
+4. Vérifiez que le rôle IAM a la permission `bedrock:InvokeModel`
+
 ---
 
 ## 📊 Coûts Estimés
 
-Avec un trafic modéré (100 commandes/mois):
+Avec un trafic modéré (100 commandes/mois + 500 conversations chatbot/mois):
 
 - **AWS Amplify**: ~5€/mois (inclus dans le free tier la première année)
 - **Lambda**: Gratuit (1M requêtes/mois incluses)
 - **DynamoDB**: Gratuit (25 GB inclus)
 - **API Gateway**: Gratuit (1M requêtes/mois incluses)
 - **SES**: 0,10€ pour 1000 emails
+- **Amazon Bedrock Nova Premier**: ~0,80€ pour 1000 requêtes (input + output tokens)
+  - Environ 0,40€/mois pour 500 conversations
 
-**Total estimé**: 5-10€/mois
+**Total estimé**: 5-15€/mois
 
 ---
 
@@ -318,6 +401,16 @@ Votre site e-commerce NatureMama Heritage est maintenant en ligne avec:
 - ✅ Formulaire de commande validé
 - ✅ Emails de confirmation automatiques
 - ✅ Stockage des commandes dans DynamoDB
+- ✅ Chatbot intelligent avec Amazon Bedrock Nova Premier
+- ✅ Assistant virtuel 24/7 pour répondre aux questions clients
 - ✅ Infrastructure scalable et sécurisée
+
+Le chatbot peut répondre aux questions sur:
+- Les produits et leurs bienfaits
+- Les prix et disponibilités
+- L'histoire et les valeurs de l'entreprise
+- Les engagements qualité et bio
+- Les informations de livraison
+- Les conseils d'utilisation
 
 Bon succès avec votre boutique! 🌿

@@ -313,15 +313,7 @@ Resources:
             method.response.header.Access-Control-Allow-Methods: true
             method.response.header.Access-Control-Allow-Origin: true
 
-  # Déploiement de l'API
-  OrderAPIDeployment:
-    Type: AWS::ApiGateway::Deployment
-    DependsOn:
-      - OrderPostMethod
-      - OrderOptionsMethod
-    Properties:
-      RestApiId: !Ref OrderAPI
-      StageName: prod
+
 
   # Permission pour API Gateway d'invoquer Lambda
   LambdaInvokePermission:
@@ -332,12 +324,302 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${OrderAPI}/*/*'
 
+  # ===== CHATBOT RESOURCES =====
+  
+  # Rôle IAM pour la fonction Lambda du chatbot
+  ChatbotLambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: NatureMamaChatbotLambdaRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: BedrockAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource: 'arn:aws:bedrock:us-east-1::foundation-model/us.amazon.nova-premier-v1:0'
+
+  # Fonction Lambda pour le chatbot
+  ChatbotProcessorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: NatureMamaChatbotProcessor
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Role: !GetAtt ChatbotLambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 512
+      Code:
+        ZipFile: |
+          const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
+
+          const bedrockClient = new BedrockRuntimeClient({ region: 'us-east-1' });
+
+          const knowledgeBase = `
+          # NatureMama Heritage - Base de Connaissances
+
+          ## À Propos de NatureMama Heritage
+          NatureMama Heritage est une entreprise française spécialisée dans les compléments alimentaires naturels et biologiques. Nous fusionnons la sagesse ancestrale des plantes avec la science moderne pour créer des produits de haute qualité.
+
+          ## Notre Histoire
+          ### Racines - Tradition Familiale
+          Une passion familiale pour les remèdes naturels transmise de génération en génération dans la campagne française.
+
+          ### 2023 - Fondation
+          NatureMama Heritage est née de la rencontre entre les secrets ancestraux et la validation scientifique moderne.
+
+          ### Aujourd'hui - Excellence
+          Nous proposons des compléments alimentaires naturels de haute qualité, certifiés biologiques, fabriqués en France avec une traçabilité complète.
+
+          ## Nos Produits
+
+          ### Gamme Vitalité
+          **Énergie Naturelle** - 29,90€
+          - Ginseng, Guarana, Vitamine B12
+          - Boost d'énergie naturel pour combattre la fatigue
+          - 60 gélules - Cure de 1 mois
+          - Certifié bio, fabriqué en France
+
+          **Force Vitale** - 34,90€
+          - Spiruline, Acérola, Fer
+          - Renforce la vitalité et l'endurance
+          - 90 gélules - Cure de 1,5 mois
+          - Certifié bio, fabriqué en France
+
+          ### Gamme Sérénité
+          **Calme Intérieur** - 27,90€
+          - Camomille, Passiflore, Magnésium
+          - Favorise la relaxation et le sommeil
+          - 60 gélules - Cure de 1 mois
+          - Certifié bio, fabriqué en France
+
+          **Équilibre Zen** - 32,90€
+          - Ashwagandha, Rhodiola, Vitamine B6
+          - Gestion du stress et équilibre émotionnel
+          - 90 gélules - Cure de 1,5 mois
+          - Certifié bio, fabriqué en France
+
+          ### Gamme Immunité
+          **Défense Naturelle** - 31,90€
+          - Échinacée, Propolis, Vitamine C
+          - Renforce les défenses immunitaires
+          - 60 gélules - Cure de 1 mois
+          - Certifié bio, fabriqué en France
+
+          ### Gamme Enfants
+          **Croissance Harmonieuse** - 24,90€
+          - Calcium, Vitamine D3, Zinc
+          - Soutient la croissance des enfants (3-12 ans)
+          - 60 gélules à croquer - Cure de 1 mois
+          - Certifié bio, fabriqué en France, goût naturel
+
+          ## Nos Engagements
+          - Qualité Certifiée: Certification biologique AB et Ecocert
+          - Traçabilité Complète: De la récolte à la gélule
+          - Fabrication Française: Production 100% française
+          - Respect de l'Environnement: Agriculture biologique sans pesticides
+          - Éthique et Transparence: Aucun test sur les animaux
+
+          ## Informations Pratiques
+          ### Livraison
+          - Livraison en France métropolitaine
+          - Délai: 3-5 jours ouvrés
+          - Frais de port offerts dès 50€ d'achat
+
+          ### Service Client
+          - Email: contact@naturemamaheritage.fr
+          - Téléphone: +33 (0)1 23 45 67 89
+          - Réponse sous 24h ouvrées
+
+          ### Conseils d'Utilisation
+          - Respecter les doses recommandées
+          - Cure recommandée: 1 à 3 mois
+          - Les compléments alimentaires ne remplacent pas une alimentation variée et équilibrée
+          `;
+
+          exports.handler = async (event) => {
+            console.log('Chatbot event received:', JSON.stringify(event, null, 2));
+
+            const headers = {
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Headers': 'Content-Type',
+              'Access-Control-Allow-Methods': 'POST, OPTIONS',
+              'Content-Type': 'application/json'
+            };
+
+            if (event.httpMethod === 'OPTIONS') {
+              return { statusCode: 200, headers, body: '' };
+            }
+
+            try {
+              const requestBody = JSON.parse(event.body);
+              const userMessage = requestBody.message;
+              const conversationHistory = requestBody.conversationHistory || [];
+
+              const messages = [];
+              
+              conversationHistory.forEach(msg => {
+                messages.push({
+                  role: msg.role === 'assistant' ? 'assistant' : 'user',
+                  content: [{ text: msg.content }]
+                });
+              });
+
+              messages.push({
+                role: 'user',
+                content: [{ text: userMessage }]
+              });
+
+              const systemPrompt = `Tu es l'assistant virtuel de NatureMama Heritage, une entreprise française de compléments alimentaires naturels et biologiques.
+
+          Ton rôle est d'aider les clients en répondant à leurs questions sur les produits, l'histoire, les engagements et les informations pratiques.
+
+          RÈGLES IMPORTANTES:
+          1. Réponds UNIQUEMENT en te basant sur les informations de la base de connaissances ci-dessous
+          2. Si tu ne trouves pas l'information, dis-le honnêtement et propose de contacter le service client
+          3. Sois chaleureux, professionnel et bienveillant
+          4. Utilise un langage naturel et accessible
+          5. Rappelle toujours de consulter un professionnel de santé si nécessaire
+
+          BASE DE CONNAISSANCES:
+          ${knowledgeBase}
+
+          Réponds maintenant à la question du client de manière claire et utile.`;
+
+              const command = new ConverseCommand({
+                modelId: 'us.amazon.nova-premier-v1:0',
+                messages: messages,
+                system: [{ text: systemPrompt }],
+                inferenceConfig: {
+                  maxTokens: 1000,
+                  temperature: 0.7,
+                  topP: 0.9
+                }
+              });
+
+              const response = await bedrockClient.send(command);
+              const assistantMessage = response.output.message.content[0].text;
+
+              return {
+                statusCode: 200,
+                headers,
+                body: JSON.stringify({
+                  response: assistantMessage,
+                  success: true
+                })
+              };
+
+            } catch (error) {
+              console.error('Chatbot error:', error);
+              
+              return {
+                statusCode: 500,
+                headers,
+                body: JSON.stringify({
+                  response: 'Désolé, je rencontre un problème technique. Veuillez réessayer dans quelques instants ou contacter notre service client à contact@naturemamaheritage.fr',
+                  success: false,
+                  error: error.message
+                })
+              };
+            }
+          };
+      Tags:
+        - Key: Application
+          Value: NatureMamaHeritage
+
+  # Resource pour le chatbot dans l'API
+  ChatbotResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref OrderAPI
+      ParentId: !GetAtt OrderAPI.RootResourceId
+      PathPart: chatbot
+
+  # Méthode POST pour le chatbot
+  ChatbotPostMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OrderAPI
+      ResourceId: !Ref ChatbotResource
+      HttpMethod: POST
+      AuthorizationType: NONE
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ChatbotProcessorFunction.Arn}/invocations'
+
+  # Méthode OPTIONS pour CORS du chatbot
+  ChatbotOptionsMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref OrderAPI
+      ResourceId: !Ref ChatbotResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        IntegrationResponses:
+          - StatusCode: 200
+            ResponseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+            ResponseTemplates:
+              application/json: ''
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+      MethodResponses:
+        - StatusCode: 200
+          ResponseParameters:
+            method.response.header.Access-Control-Allow-Headers: true
+            method.response.header.Access-Control-Allow-Methods: true
+            method.response.header.Access-Control-Allow-Origin: true
+
+  # Nouveau déploiement de l'API avec le chatbot
+  OrderAPIDeploymentV2:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn:
+      - OrderPostMethod
+      - OrderOptionsMethod
+      - ChatbotPostMethod
+      - ChatbotOptionsMethod
+    Properties:
+      RestApiId: !Ref OrderAPI
+      StageName: prod
+
+  # Permission pour API Gateway d'invoquer Lambda du chatbot
+  ChatbotLambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ChatbotProcessorFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${OrderAPI}/*/*'
+
 Outputs:
   APIEndpoint:
     Description: 'URL de l API Gateway pour les commandes'
     Value: !Sub 'https://${OrderAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/order'
     Export:
       Name: NatureMamaAPIEndpoint
+
+  ChatbotAPIEndpoint:
+    Description: 'URL de l API Gateway pour le chatbot'
+    Value: !Sub 'https://${OrderAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/chatbot'
+    Export:
+      Name: NatureMamaChatbotAPIEndpoint
 
   OrdersTableName:
     Description: 'Nom de la table DynamoDB des commandes'
@@ -350,3 +632,9 @@ Outputs:
     Value: !GetAtt OrderProcessorFunction.Arn
     Export:
       Name: NatureMamaLambdaArn
+
+  ChatbotLambdaFunctionArn:
+    Description: 'ARN de la fonction Lambda du chatbot'
+    Value: !GetAtt ChatbotProcessorFunction.Arn
+    Export:
+      Name: NatureMamaChatbotLambdaArn
